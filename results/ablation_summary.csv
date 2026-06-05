@@ -1,0 +1,5 @@
+group,sweep_param,sweep_value,is_default,avg_val_mae,avg_test_mae,avg_val_rmse,avg_test_rmse,elapsed_s,NL_test_mae,DE_LU_test_mae,FR_test_mae,ES_test_mae,PT_test_mae,BE_test_mae,AT_test_mae,PL_test_mae
+B_proj_dim,proj_dim,64,False,187.1,187.16,251.67,248.55,4968.6,111.77,438.12,350.93,210.04,56.89,105.95,67.53,156.03
+B_proj_dim,proj_dim,128,False,185.3,186.89,250.51,248.31,4961.6,110.7,455.44,334.76,212.37,53.62,103.51,69.83,154.86
+B_proj_dim,proj_dim,256,True,179.88,180.79,244.61,241.83,4754.7,105.03,421.97,337.07,196.1,53.89,104.48,67.4,160.37
+B_proj_dim,proj_dim,512,False,236.02,238.83,324.25,327.85,4668.1,172.53,537.31,495.78,252.73,72.64,116.55,76.32,186.75

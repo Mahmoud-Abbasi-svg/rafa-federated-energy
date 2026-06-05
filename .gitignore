@@ -1,0 +1,29 @@
+# Data files (large; run download_data.py to populate)
+data/entsoe_clients/
+data/external_weather/
+
+# Generated figures
+figures/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter notebooks checkpoints
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
