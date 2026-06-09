@@ -132,7 +132,7 @@ class RafaServer:
         rng = np.random.RandomState(self._P_seed)
         # P entries iid N(0, 1/d) -- Johnson-Lindenstrauss-friendly scaling
         self.P = torch.tensor(
-            rng.randn(self.d, n_params).astype(np.float32) / np.sqrt(self.d)
+            (rng.randn(self.d, n_params) / np.sqrt(self.d)).astype(np.float32)
         )
         # chi2(d, 1-alpha) threshold (d degrees of freedom)
         self.tau = float(np.sqrt(chi2.ppf(1.0 - self.tau_alpha, df=self.d)))
