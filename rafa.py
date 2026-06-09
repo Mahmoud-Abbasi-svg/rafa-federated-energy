@@ -27,7 +27,9 @@ import torch
 import torch.nn as nn
 from scipy.stats import chi2
 
-warnings.filterwarnings("ignore")
+# Suppress only noisy FutureWarnings from dependencies (e.g. torch, pandas).
+# Preserve DeprecationWarning and SecurityWarning so they stay visible.
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 # ------------------------------------------------------------------
 # Shared imports from baselines.py (same directory)

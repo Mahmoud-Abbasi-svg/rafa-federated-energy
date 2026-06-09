@@ -25,7 +25,9 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-warnings.filterwarnings("ignore")
+# Suppress only noisy FutureWarnings from dependencies (e.g. torch, pandas).
+# Preserve DeprecationWarning and SecurityWarning so they stay visible.
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 # ---------------------------------------------------------------------------
 # Paths  (relative to this file so the repo works on any machine)

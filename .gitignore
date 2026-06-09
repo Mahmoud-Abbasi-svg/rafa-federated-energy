@@ -24,6 +24,12 @@ env/
 .vscode/
 .idea/
 
+# Secrets / environment files
+.env
+.env.*
+*.env
+.secrets
+
 # OS
 .DS_Store
 Thumbs.db
