@@ -22,11 +22,11 @@ matplotlib.use("Agg")   # non-interactive backend -- safe for servers
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 
-RES_DIR = Path(__file__).resolve().parent / "results"
+from utils import CLIENTS, RESULTS_DIR
+
+RES_DIR = RESULTS_DIR
 FIG_DIR = Path(__file__).resolve().parent / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
-
-CLIENTS = ["NL", "DE_LU", "FR", "ES", "PT", "BE", "AT", "PL"]
 
 # Colour palette (accessible, colourblind-friendly)
 ALGO_COLORS = {
