@@ -16,6 +16,7 @@ Usage:
 
 import argparse
 import copy
+import logging
 import sys
 import time
 import warnings
@@ -27,7 +28,11 @@ import torch
 import torch.nn as nn
 from scipy.stats import chi2
 
-warnings.filterwarnings("ignore")
+# Suppress only noisy third-party warnings; keep actionable warnings visible.
+warnings.filterwarnings("ignore", category=FutureWarning)
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------
 # Shared imports from baselines.py (same directory)
@@ -244,7 +249,15 @@ class RafaServer:
             raw_weights[name] = data_fracs[name] * pen
 
         total = sum(raw_weights.values())
-        alpha = {name: raw_weights[name] / total for name in client_names}
+        if total == 0:
+            logger.warning(
+                "All reliability weights are zero (round %d). "
+                "Falling back to uniform data-fraction weighting.",
+                self._round,
+            )
+            alpha = {name: data_fracs[name] for name in client_names}
+        else:
+            alpha = {name: raw_weights[name] / total for name in client_names}
 
         # 6. Record history
         self.history_d.append([dists[n] for n in client_names])
@@ -329,7 +342,13 @@ def run_rafa(
     # ------------------------------------------------------------------
     client_data = {}
     for name in CLIENTS:
-        df = pd.read_parquet(DATA_DIR / f"{name}_load.parquet")
+        parquet_path = DATA_DIR / f"{name}_load.parquet"
+        if not parquet_path.exists():
+            raise FileNotFoundError(
+                f"Data file not found: {parquet_path}\n"
+                f"Run 'python download_data.py --api_key YOUR_TOKEN' first."
+            )
+        df = pd.read_parquet(parquet_path)
         client_data[name] = build_loaders(df)
         # returns: (train_ldr, val_ldr, test_ldr, mu, sigma, n_train)
 
