@@ -52,20 +52,31 @@ END   = pd.Timestamp("20250101", tz="Europe/Brussels")   # exclusive upper bound
 OUT_DIR = Path(__file__).resolve().parent / "data" / "entsoe_clients" / "parquet"
 
 
-def download_zone(client, zone_key: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+def download_zone(client, zone_key: str, zone_name: str,
+                  start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
     """Download hourly actual load for one zone and return a tidy DataFrame."""
-    print(f"  Downloading {zone_key} ...", end=" ", flush=True)
+    print(f"  Downloading {zone_name} ({zone_key}) ...", end=" ", flush=True)
     raw = client.query_load(
         zone_key,
         start=start,
         end=end,
         process_type="A16",   # Realised / Actual
     )
+    if raw is None or (hasattr(raw, "empty") and raw.empty):
+        raise ValueError(
+            f"ENTSO-E API returned no data for zone '{zone_name}' ({zone_key}). "
+            f"Check that the zone code is correct and the date range has data."
+        )
     # raw is a Series with a DatetimeTZAware index
     df = raw.rename("load_MW").to_frame()
     df.index.name = "utc_time"
     df.index = df.index.tz_convert("UTC")
     df = df.resample("h").mean()   # ensure hourly cadence (forward-fill done later)
+    if df["load_MW"].isna().all():
+        raise ValueError(
+            f"All values are NaN for zone '{zone_name}' after resampling. "
+            f"The downloaded data may be corrupt or empty."
+        )
     print(f"  {len(df):,} rows  ({df.index.min().date()} to {df.index.max().date()})")
     return df
 
@@ -125,19 +136,29 @@ def main():
             continue
 
         try:
-            df = download_zone(entsoe_client, zone_key, START, END)
+            df = download_zone(entsoe_client, zone_key, name, START, END)
             df.to_parquet(out_path, compression="snappy")
             print(f"    Saved → {out_path}")
         except Exception as exc:
-            print(f"    FAILED: {exc}")
+            print(f"    FAILED ({name}): {type(exc).__name__}: {exc}")
             failed.append(name)
 
         time.sleep(args.sleep)
 
     print("\n" + "=" * 55)
     if failed:
-        print(f"WARNING: {len(failed)} zone(s) failed: {failed}")
+        print(f"ERROR: {len(failed)} zone(s) failed: {failed}")
         print("Re-run the script to retry, or check the ENTSO-E portal.")
+        # Print summary before exiting so partial progress is visible
+        print("\nSummary of downloaded files:")
+        for name in args.zones:
+            p = OUT_DIR / f"{name}_load.parquet"
+            if p.exists():
+                df = pd.read_parquet(p)
+                print(f"  {name:6s}: {len(df):,} rows  | "
+                      f"missing={df['load_MW'].isna().sum()}  | "
+                      f"{df.index.min().date()} to {df.index.max().date()}")
+        raise SystemExit(1)
     else:
         print("All zones downloaded successfully.")
 

@@ -13,6 +13,7 @@
 #   python figures.py --show            # display interactively as well
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -225,21 +226,26 @@ def main():
     rafa_csv     = RES_DIR / "rafa_results.csv"
 
     if not combined_csv.exists():
-        print(f"ERROR: {combined_csv} not found. Run the full experiment first:")
-        print("  python rafa.py --compare --rounds 100 --epochs 5")
-        return
+        print(f"ERROR: {combined_csv} not found. Run the full experiment first:",
+              file=sys.stderr)
+        print("  python rafa.py --compare --rounds 100 --epochs 5",
+              file=sys.stderr)
+        sys.exit(1)
 
     df_all  = pd.read_csv(combined_csv)
     df_rafa = pd.read_csv(rafa_csv) if rafa_csv.exists() else None
 
     # Prefer full-resolution distances CSV (all rounds) for fig1 & fig5
     dist_all_csv = RES_DIR / "rafa_distances_all_rounds.csv"
+    df_dist = None
     if dist_all_csv.exists():
         df_dist = pd.read_csv(dist_all_csv)
         print("  Using full-resolution distances (rafa_distances_all_rounds.csv)")
     elif df_rafa is not None:
         df_dist = df_rafa   # fallback: every-10-round snapshot
         print("  Using every-10-round distances from rafa_results.csv")
+    else:
+        print("  WARNING: No distance data available — figures 1 & 5 will be skipped.")
 
     # Infer tau from first rafa row if avg_d is present
     tau = 17.156   # default: chi2(256, 0.95)^0.5
@@ -252,9 +258,11 @@ def main():
     fig4_per_client(df_all, args.show)
 
     if df_rafa is not None:
-        fig1_distances(df_dist, tau, args.show)
+        if df_dist is not None:
+            fig1_distances(df_dist, tau, args.show)
         fig2_weights(df_rafa, args.show)
-        fig5_distance_dist(df_dist, tau, args.show)
+        if df_dist is not None:
+            fig5_distance_dist(df_dist, tau, args.show)
 
     print("\nDone. All figures saved to", FIG_DIR)
 

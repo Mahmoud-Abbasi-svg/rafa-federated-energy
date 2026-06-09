@@ -16,6 +16,7 @@ import argparse
 import copy
 import os
 import time
+import logging
 import warnings
 from pathlib import Path
 
@@ -25,7 +26,12 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-warnings.filterwarnings("ignore")
+# Suppress only noisy third-party warnings (e.g. torch FutureWarnings);
+# keep UserWarning and above visible so numerical or data issues surface.
+warnings.filterwarnings("ignore", category=FutureWarning)
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Paths  (relative to this file so the repo works on any machine)
@@ -123,6 +129,13 @@ def split_by_date(df: pd.DataFrame):
 
 def build_loaders(df: pd.DataFrame, window: int = WINDOW):
     """Build DataLoaders for train/val/test splits."""
+    if df.empty:
+        raise ValueError("Cannot build loaders from an empty DataFrame.")
+    if "load_MW" not in df.columns:
+        raise ValueError(
+            f"DataFrame must contain a 'load_MW' column. "
+            f"Found columns: {list(df.columns)}"
+        )
     train_df, val_df, test_df = split_by_date(df)
 
     X_tr, y_tr, mu, sigma = make_features(train_df, window)
@@ -238,7 +251,13 @@ def run_fedavg(rounds, epochs, lr=1e-3, device="cpu"):
     client_data = {}
     in_dim = WINDOW + 6
     for name in CLIENTS:
-        df = pd.read_parquet(DATA_DIR / f"{name}_load.parquet")
+        parquet_path = DATA_DIR / f"{name}_load.parquet"
+        if not parquet_path.exists():
+            raise FileNotFoundError(
+                f"Data file not found: {parquet_path}\n"
+                f"Run 'python download_data.py --api_key YOUR_TOKEN' first."
+            )
+        df = pd.read_parquet(parquet_path)
         loaders = build_loaders(df)
         client_data[name] = loaders   # (train_ldr, val_ldr, test_ldr, mu, sigma, n_train)
 
@@ -304,7 +323,13 @@ def run_fedprox(rounds, epochs, mu=0.01, lr=1e-3, device="cpu"):
     client_data = {}
     in_dim = WINDOW + 6
     for name in CLIENTS:
-        df = pd.read_parquet(DATA_DIR / f"{name}_load.parquet")
+        parquet_path = DATA_DIR / f"{name}_load.parquet"
+        if not parquet_path.exists():
+            raise FileNotFoundError(
+                f"Data file not found: {parquet_path}\n"
+                f"Run 'python download_data.py --api_key YOUR_TOKEN' first."
+            )
+        df = pd.read_parquet(parquet_path)
         loaders = build_loaders(df)
         client_data[name] = loaders
 
@@ -369,7 +394,13 @@ def run_local(rounds, epochs, lr=1e-3, device="cpu"):
     client_data = {}
     local_models = {}
     for name in CLIENTS:
-        df = pd.read_parquet(DATA_DIR / f"{name}_load.parquet")
+        parquet_path = DATA_DIR / f"{name}_load.parquet"
+        if not parquet_path.exists():
+            raise FileNotFoundError(
+                f"Data file not found: {parquet_path}\n"
+                f"Run 'python download_data.py --api_key YOUR_TOKEN' first."
+            )
+        df = pd.read_parquet(parquet_path)
         loaders = build_loaders(df)
         client_data[name] = loaders
         local_models[name] = ForecastMLP(in_dim).to(device)
