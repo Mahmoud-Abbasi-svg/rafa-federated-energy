@@ -1,14 +1,14 @@
 # Core ML / numerical
-torch>=2.0.0
-numpy>=1.24
-scipy>=1.10
-pandas>=2.0
+torch>=2.0.0,<3
+numpy>=1.24,<3
+scipy>=1.10,<2
+pandas>=2.0,<4
 
 # Data storage
-pyarrow>=12.0          # Parquet I/O
+pyarrow>=12.0,<25          # Parquet I/O
 
 # Visualisation
-matplotlib>=3.7
+matplotlib>=3.7,<4
 
 # ENTSO-E data download (only needed for download_data.py)
-entsoe-py>=0.6
+entsoe-py>=0.6,<1

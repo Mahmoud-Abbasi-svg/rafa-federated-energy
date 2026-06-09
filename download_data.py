@@ -97,8 +97,20 @@ def main():
     if not args.api_key:
         raise SystemExit(
             "ERROR: No API key provided.\n"
-            "  Pass it via --api_key YOUR_TOKEN or set the ENTSOE_API_KEY environment variable.\n"
+            "  Set the ENTSOE_API_KEY environment variable (recommended), or pass --api_key.\n"
             "  Register for free at https://transparency.entsoe.eu/"
+        )
+
+    # Warn if the key was passed on the command line (visible in shell history / ps)
+    if not os.environ.get("ENTSOE_API_KEY"):
+        import sys as _sys
+        print(
+            "WARNING: API key passed via --api_key flag. This is visible in shell\n"
+            "  history and process listings. Prefer setting the ENTSOE_API_KEY\n"
+            "  environment variable instead:\n"
+            "    export ENTSOE_API_KEY='your-token-here'\n"
+            "    python download_data.py\n",
+            file=_sys.stderr,
         )
 
     try:
