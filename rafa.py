@@ -30,12 +30,17 @@ from scipy.stats import chi2
 warnings.filterwarnings("ignore")
 
 # ------------------------------------------------------------------
-# Shared imports from baselines.py (same directory)
+# Shared imports
 # ------------------------------------------------------------------
 sys.path.insert(0, str(Path(__file__).parent))
-from baselines import (
+from utils import (
     CLIENTS, DATA_DIR, RESULTS_DIR, WINDOW, HIDDEN, DROPOUT,
     BATCH_SIZE, SEED,
+    load_client_data, compute_data_fractions,
+    evaluate_all_clients, federated_aggregate,
+    print_run_header, log_eval_round,
+)
+from baselines import (
     ForecastMLP,
     build_loaders,
     local_train_fedavg, local_train_fedprox,
@@ -319,22 +324,16 @@ def run_rafa(
     Returns: (global_model, per_client_heads, results_df, server)
     """
     tag = f"rafa_d{proj_dim}_b{beta}_W{window}"
-    print(f"\n{'='*60}")
-    print(f"RAFA  |  rounds={rounds}  epochs={epochs}  proj_dim={proj_dim}")
-    print(f"      |  beta={beta}  W={window}  personalise=always-on")
-    print(f"{'='*60}")
+    print_run_header(
+        "RAFA", rounds=rounds, epochs=epochs, proj_dim=proj_dim,
+        beta=beta, W=window, personalise="always-on",
+    )
 
     # ------------------------------------------------------------------
     # Load data
     # ------------------------------------------------------------------
-    client_data = {}
-    for name in CLIENTS:
-        df = pd.read_parquet(DATA_DIR / f"{name}_load.parquet")
-        client_data[name] = build_loaders(df)
-        # returns: (train_ldr, val_ldr, test_ldr, mu, sigma, n_train)
-
-    total_n   = sum(client_data[c][5] for c in CLIENTS)
-    data_frac = {c: client_data[c][5] / total_n for c in CLIENTS}
+    client_data = load_client_data(build_loaders)
+    data_frac   = compute_data_fractions(client_data)
 
     # ------------------------------------------------------------------
     # Initialise global model and RAFA server
@@ -391,14 +390,7 @@ def run_rafa(
         alpha = server.process_round(deltas, data_frac)
 
         # Reliability-weighted aggregation of BASE models only
-        with torch.no_grad():
-            new_state = copy.deepcopy(global_model.state_dict())
-            for key in new_state:
-                new_state[key] = sum(
-                    alpha[name] * base_models[name].state_dict()[key].float()
-                    for name in CLIENTS
-                )
-            global_model.load_state_dict(new_state)
+        federated_aggregate(global_model, base_models, alpha)
 
         # ----------------------------------------------------------
         # EVALUATION (every 10 rounds or final)
@@ -417,24 +409,10 @@ def run_rafa(
             for i, name in enumerate(CLIENTS):
                 row[f"{name}_d"] = round(float(server.history_d[-1][i]), 3)
 
-            for name in CLIENTS:
-                _, val_ldr, test_ldr, mu_s, sig_s, _ = client_data[name]
-
-                # Always evaluate with personalised model (always-on head fine-tune)
-                eval_model = pers_models[name]
-
-                val_mae,  val_rmse  = evaluate(eval_model, val_ldr,  mu_s, sig_s, device)
-                test_mae, test_rmse = evaluate(eval_model, test_ldr, mu_s, sig_s, device)
-
-                row[f"{name}_val_mae"]   = round(val_mae,  2)
-                row[f"{name}_val_rmse"]  = round(val_rmse, 2)
-                row[f"{name}_test_mae"]  = round(test_mae,  2)
-                row[f"{name}_test_rmse"] = round(test_rmse, 2)
-
-            row["avg_val_mae"]   = round(np.mean([row[f"{c}_val_mae"]   for c in CLIENTS]), 2)
-            row["avg_test_mae"]  = round(np.mean([row[f"{c}_test_mae"]  for c in CLIENTS]), 2)
-            row["avg_val_rmse"]  = round(np.mean([row[f"{c}_val_rmse"]  for c in CLIENTS]), 2)
-            row["avg_test_rmse"] = round(np.mean([row[f"{c}_test_rmse"] for c in CLIENTS]), 2)
+            # Evaluate personalised models (dict of per-client models)
+            row.update(evaluate_all_clients(
+                pers_models, client_data, evaluate, device=device,
+            ))
             records.append(row)
 
             shifted_names = [CLIENTS[i] for i in range(len(CLIENTS)) if server.S[i]]

@@ -33,7 +33,7 @@ import pandas as pd
 
 # Shared paths / constants
 sys.path.insert(0, str(Path(__file__).parent))
-from baselines import CLIENTS, RESULTS_DIR, SEED
+from utils import CLIENTS, RESULTS_DIR, SEED
 from rafa import run_rafa
 
 import torch
